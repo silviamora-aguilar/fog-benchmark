@@ -1,0 +1,5 @@
+method,fog_beta,scenes,mAP_percent,mAP_change_pp,PQ,PQ_change,defog_median_ms
+CLAHE,0.005,10,31.82,-2.05,38.54,-5.60,50.38
+CLAHE,0.02,10,30.58,0.91,33.46,0.17,50.69
+Dark Channel Prior,0.005,10,33.78,-0.09,39.28,-4.86,452.30
+Dark Channel Prior,0.02,10,31.91,2.24,35.97,2.68,458.83

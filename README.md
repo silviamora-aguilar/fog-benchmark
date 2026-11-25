@@ -65,6 +65,11 @@ prediction unchanged. `configs/pilot_raw_reference.csv` records the original Col
 baseline check compares the rounded mAP and PQ values (within 0.02 points); timing varies by runtime.
 These pilot scores validate the workflow. Compare absolute paper scores using a separate paper-matched run.
 
+The first classical pilot run is in [reports/classical-pilot.csv](reports/classical-pilot.csv).
+Both methods used the defaults in `configs/pilot.yaml`. Each row scores the same ten scenes at that
+density and reports changes from the raw-fog reference. The timings are median CPU defogging times
+per image from the Colab T4 session, rounded to two decimals along with the scores.
+
 ## HPC (WAVE) - project dir /WAVE/projects/ECEN331-Fa26
 ```bash
 cd /WAVE/users/tkhambadkone && git clone <repo> fog-benchmark && cd fog-benchmark
