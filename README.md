@@ -44,8 +44,12 @@ keep this repo private). Expected layout under `data_root`: `leftImg8bit/val/<ci
 1. Use the committed scene list in `splits/pilot_scenes.txt`. Both fog levels (β = 0.005 and 0.02) and the
    corresponding `gtFine` instance and semantic masks must be present. In Colab, mount Drive and set
    `FOG_DATASET_ROOT` to your path to the shared `cityscapes-pilot` folder.
-2. Open `notebooks/pilot.ipynb` on a GPU runtime. Set the checkout and dataset paths, then run the raw-fog check.
-   The same command works on WAVE from the repo root after installing the matching PyTorch build and pilot dependencies:
+2. Open `notebooks/pilot.ipynb` on a GPU runtime. If needed, add a My Drive shortcut to the shared
+   `Google_Colab_PilotFolder`. The setup cell mounts Drive and verifies the SHA-256 of the
+   [code-only snapshot](https://drive.google.com/file/d/1Ww7casFhTw_OfXl_rE7aeurWEGwJqSrn/view?usp=drivesdk)
+   of commit `bbfc569` before extracting it. Run the raw-fog check or the classical comparison below the setup.
+   An alternate Drive layout can set `FOG_DATASET_ROOT` and `FOG_CODE_SNAPSHOT`.
+   The WAVE command uses a Git checkout and the matching PyTorch build:
 
    ```bash
    python -m pip install -r requirements-pilot.txt
@@ -64,6 +68,11 @@ the regenerated attention indices matched and perturbing the flagged normalizati
 prediction unchanged. `configs/pilot_raw_reference.csv` records the original Colab T4 results. The
 baseline check compares the rounded mAP and PQ values (within 0.02 points); timing varies by runtime.
 These pilot scores validate the workflow. Compare absolute paper scores using a separate paper-matched run.
+
+The first classical pilot run is in [reports/classical-pilot.csv](reports/classical-pilot.csv).
+Both methods used the defaults in `configs/pilot.yaml`. Each row scores the same ten scenes at that
+density and reports changes from the raw-fog reference. The timings are median CPU defogging times
+per image from the Colab T4 session, rounded to two decimals along with the scores.
 
 ## HPC (WAVE) - project dir /WAVE/projects/ECEN331-Fa26
 ```bash
