@@ -44,8 +44,12 @@ keep this repo private). Expected layout under `data_root`: `leftImg8bit/val/<ci
 1. Use the committed scene list in `splits/pilot_scenes.txt`. Both fog levels (β = 0.005 and 0.02) and the
    corresponding `gtFine` instance and semantic masks must be present. In Colab, mount Drive and set
    `FOG_DATASET_ROOT` to your path to the shared `cityscapes-pilot` folder.
-2. Open `notebooks/pilot.ipynb` on a GPU runtime. Set the checkout and dataset paths, then run the raw-fog check.
-   The same command works on WAVE from the repo root after installing the matching PyTorch build and pilot dependencies:
+2. Open `notebooks/pilot.ipynb` on a GPU runtime. If needed, add a My Drive shortcut to the shared
+   `Google_Colab_PilotFolder`. The setup cell mounts Drive and verifies the SHA-256 of the
+   [code-only snapshot](https://drive.google.com/file/d/1Ww7casFhTw_OfXl_rE7aeurWEGwJqSrn/view?usp=drivesdk)
+   of commit `bbfc569` before extracting it. Run the raw-fog check or the classical comparison below the setup.
+   An alternate Drive layout can set `FOG_DATASET_ROOT` and `FOG_CODE_SNAPSHOT`.
+   The WAVE command uses a Git checkout and the matching PyTorch build:
 
    ```bash
    python -m pip install -r requirements-pilot.txt
