@@ -1,0 +1,3 @@
+# 10 shared Cityscapes val scenes for the pilot. One key per line: <city>_<seq>_<frame>
+# Keys are IDs, not images, so this file IS committed. Generate once (needs the dataset), then commit:
+#   python scripts/make_split.py --root <cityscapes_root> --n 10 --seed 0 --out splits/pilot_scenes.txt

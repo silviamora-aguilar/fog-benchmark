@@ -1,0 +1,12 @@
+# Cityscapes / Foggy Cityscapes license forbids redistribution: never commit data or derived images/annotations
+data/
+outputs/
+results/
+*.png
+*.jpg
+*.pth
+*.pt
+__pycache__/
+*.egg-info/
+.ipynb_checkpoints/
+logs/
