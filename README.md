@@ -74,6 +74,14 @@ Both methods used the defaults in `configs/pilot.yaml`. Each row scores the same
 density and reports changes from the raw-fog reference. The timings are median CPU defogging times
 per image from the Colab T4 session, rounded to two decimals along with the scores.
 
+To score the pretrained DehazeFormer on the same scenes, run the Learned defogging section at the end of
+`notebooks/pilot.ipynb` on the same Colab T4. It clones `IDKiro/DehazeFormer`, expects the checkpoint
+`dehazeformer-b.pth` in the shared Drive folder (or at `DEHAZEFORMER_WEIGHTS`), checks one image visually, scores both fog
+densities with `src.pilot`, and prints the changes from the raw-fog reference next to the classical rows. The DehazeFormer
+rows are saved as `reports/dehazeformer-pilot.csv`. The wrapper in `src/learned.py` follows the DehazeFormer README as
+recalled (constructor name, checkpoint keys, [-1, 1] input scaling, internal padding), so compare one output with the
+DehazeFormer repo's own `test.py` before relying on the scores.
+
 ## HPC (WAVE) - project dir /WAVE/projects/ECEN331-Fa26
 ```bash
 cd /WAVE/users/tkhambadkone && git clone <repo> fog-benchmark && cd fog-benchmark
