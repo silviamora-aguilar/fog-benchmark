@@ -1,0 +1,11 @@
+# The 10 Cityscapes validation scenes used in the original Colab raw-fog run.
+frankfurt_000000_020215
+munster_000026_000019
+munster_000144_000019
+frankfurt_000001_020046
+frankfurt_000001_067295
+lindau_000035_000019
+lindau_000010_000019
+frankfurt_000001_049209
+lindau_000047_000019
+munster_000084_000019

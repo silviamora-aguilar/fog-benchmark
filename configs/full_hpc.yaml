@@ -1,0 +1,23 @@
+data_root: /WAVE/projects/ECEN331-Fa26/data/cityscapes          # contains leftImg8bit/ leftImg8bit_foggy/ gtFine/ (val only is fine)
+out_root: /WAVE/projects/ECEN331-Fa26/run1
+split: val
+scenes_file: null                        # null = all 500 val scenes (or splits/dev.txt for Silvia's tuning run)
+limit: null
+seed: 0
+betas: ["0.005", "0.01", "0.02"]
+include_clear: true
+detector:
+  type: yolo
+  weights: /WAVE/projects/ECEN331-Fa26/weights/yolo11l.pt
+  imgsz: 1280
+  conf: 0.001
+  iou: 0.7
+  device: cuda
+methods:
+  - identity
+  - {name: clahe, clip_limit: 2.0, tile: 8}
+  - {name: dcp, omega: 0.95, t0: 0.1, patch: 15}
+  - {name: dehazeformer, repo_dir: /WAVE/users/tkhambadkone/repos/DehazeFormer, weights: /WAVE/projects/ECEN331-Fa26/weights/dehazeformer-b.pth, variant: dehazeformer-b, device: cuda}
+  # CPU twin so DehazeFormer can be compared with the classical methods on identical hardware (timing only):
+  - {name: dehazeformer, label: dehazeformer_cpu, repo_dir: /WAVE/users/tkhambadkone/repos/DehazeFormer, weights: /WAVE/projects/ECEN331-Fa26/weights/dehazeformer-b.pth, variant: dehazeformer-b, device: cpu}
+timing: {warmup: 10, n: 100, threads: 8}   # keep threads == --cpus-per-task in timing.sbatch

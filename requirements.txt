@@ -1,0 +1,7 @@
+numpy
+opencv-python-headless
+pyyaml
+pycocotools
+pandas
+ultralytics      # YOLOv11; pulls torch. On HPC install torch first (see README)
+timm             # DehazeFormer dependency (verify against its repo on first run)

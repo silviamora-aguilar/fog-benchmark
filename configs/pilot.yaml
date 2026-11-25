@@ -1,0 +1,15 @@
+# FOG_DATASET_ROOT or --data-root points to the shared cityscapes-pilot folder.
+split: val
+scenes_file: ../splits/pilot_scenes.txt
+baseline_reference: pilot_raw_reference.csv
+betas: ["0.005", "0.02"]
+detector:
+  weights: yolo11l.pt
+  imgsz: 640
+  conf: 0.001
+  iou: 0.7
+methods:
+  identity:
+  clahe: {clip_limit: 2.0, tile: 8}
+  dcp: {omega: 0.95, t0: 0.1, patch: 15}
+  # Add a DehazeFormer entry with local repo_dir and weights when available.
