@@ -75,12 +75,44 @@ density and reports changes from the raw-fog reference. The timings are median C
 per image from the Colab T4 session, rounded to two decimals along with the scores.
 
 To score the pretrained DehazeFormer on the same scenes, run the Learned defogging section at the end of
-`notebooks/pilot.ipynb` on the same Colab T4. It clones `IDKiro/DehazeFormer`, expects the checkpoint
+`notebooks/pilot.ipynb` on the same Colab T4. It clones `IDKiro/DehazeFormer`, expects the `rshaze` checkpoint
 `dehazeformer-b.pth` in the shared Drive folder (or at `DEHAZEFORMER_WEIGHTS`), checks one image visually, scores both fog
-densities with `src.pilot`, and prints the changes from the raw-fog reference next to the classical rows. The DehazeFormer
-rows are saved as `reports/dehazeformer-pilot.csv`. The wrapper in `src/learned.py` follows the DehazeFormer README as
-recalled (constructor name, checkpoint keys, [-1, 1] input scaling, internal padding), so compare one output with the
-DehazeFormer repo's own `test.py` before relying on the scores.
+densities with `src.pilot`, and prints the changes from the raw-fog reference. The table includes the classical rows when
+`reports/classical-pilot.csv` is in the code snapshot or the classical cells ran in the same session; otherwise it shows
+DehazeFormer only. The DehazeFormer rows are saved as `reports/dehazeformer-pilot.csv`. The wrapper in `src/learned.py`
+matches DehazeFormer's `test.py` on model names, checkpoint loading (`state_dict`, `module.` prefix), [-1, 1] input scaling
+and output mapping. Its output has not yet been compared numerically with `test.py`.
+
+### Pilot results (10 scenes, 20 images)
+
+Scores on the same 10 Foggy Cityscapes validation scenes at two fog densities, from one Colab T4 session. Changes are
+percentage points (pp) from the raw-fog reference in `configs/pilot_raw_reference.csv`. mAP is COCO mAP@[.50:.95] on
+seven classes (YOLO11l at 640 px); PQ is panoptic quality from Mask2Former Swin Large.
+
+| Fog (β) | Method | mAP (%) | mAP change (pp) | PQ | PQ change | Defog time (ms/image) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.005 (light) | Raw fog | 33.87 | n/a | 44.14 | n/a | n/a |
+| 0.005 (light) | CLAHE | 31.82 | -2.05 | 38.54 | -5.60 | 50 |
+| 0.005 (light) | Dark Channel Prior | 33.78 | -0.09 | 39.28 | -4.86 | 452 |
+| 0.005 (light) | DehazeFormer | 33.17 | -0.70 | 37.61 | -6.53 | 2,928 |
+| 0.02 (heavy) | Raw fog | 29.67 | n/a | 33.29 | n/a | n/a |
+| 0.02 (heavy) | CLAHE | 30.58 | +0.91 | 33.46 | +0.17 | 51 |
+| 0.02 (heavy) | Dark Channel Prior | 31.91 | +2.24 | 35.97 | +2.68 | 459 |
+| 0.02 (heavy) | DehazeFormer | 30.02 | +0.35 | 31.60 | -1.69 | 2,923 |
+
+Sources: `reports/classical-pilot.csv` and `reports/dehazeformer-pilot.csv`. Both runs use the defaults in
+`configs/pilot.yaml` (CLAHE clip 2.0, tile 8; DCP omega 0.95, t0 0.1, patch 15) and the DehazeFormer-B `rshaze` checkpoint.
+
+* Ten scenes are too few to rank the methods. Differences of one to two points are within noise, and these runs have no
+  confidence intervals. The pilot validates the workflow; the full WAVE run will give intervals.
+* Defog time is the median per image at 2048x1024. CLAHE and DCP ran on the Colab CPU and DehazeFormer on the T4 GPU, so the
+  times are not a controlled comparison. Controlled timings come from the exclusive-node WAVE job.
+* Across all three methods, defogging lowered the scores at light fog (except CLAHE's and DCP's mAP at heavy fog) and raised
+  them at heavy fog; segmentation (PQ) dropped more than detection (mAP) at light fog.
+
+## Tests
+`python tests/test_all.py` (synthetic data, fake detector, no downloads): GT extraction, method shapes, DCP sanity, full
+gt->enhance->detect->eval flow, custom bootstrap AP == pycocotools, split-file selection.
 
 ## HPC (WAVE) - project dir /WAVE/projects/ECEN331-Fa26
 ```bash
@@ -108,7 +140,3 @@ in every JSON. DehazeFormer is timed on GPU and CPU (`dehazeformer_cpu`) so it c
 * Foggy Cityscapes / gtFine filenames follow the standard release naming (tested on synthetic files with that naming).
 * `imgsz: 1280` is our choice, not the paper's; identical for all conditions. Check the authors' repo.
 * The paper's class mapping (rider, crowd handling) is undocumented; our choices are listed above.
-
-## Tests
-`python tests/test_all.py` (synthetic data, fake detector, no downloads): GT extraction, method shapes, DCP sanity, full
-gt->enhance->detect->eval flow, custom bootstrap AP == pycocotools, split-file selection.
