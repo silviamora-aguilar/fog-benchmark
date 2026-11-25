@@ -1,23 +1,15 @@
-# Pilot / smoke test on Colab (10 shared scenes). Data is a PRIVATE Drive folder with the standard Cityscapes layout
-# (leftImg8bit/, leftImg8bit_foggy/, gtFine/ each containing only the 10 selected val images).
-data_root: /content/drive/MyDrive/defog_smoke/data
-out_root: /content/drive/MyDrive/defog_smoke/run
+# FOG_DATASET_ROOT or --data-root points to the shared cityscapes-pilot folder.
 split: val
-scenes_file: splits/pilot_scenes.txt   # the 10 shared scenes (relative to repo root; run from repo root)
-limit: null
-seed: 0
-betas: ["0.005", "0.01", "0.02"]       # light / medium / heavy
-include_clear: true                     # clear images = upper bound for the 'Change' metric
+scenes_file: ../splits/pilot_scenes.txt
+baseline_reference: pilot_raw_reference.csv
+betas: ["0.005", "0.02"]
 detector:
-  type: yolo
   weights: yolo11l.pt
-  imgsz: 1280                           # same for every condition; detector letterboxes internally, boxes come back in native pixels
+  imgsz: 640
   conf: 0.001
   iou: 0.7
-  device: cuda
 methods:
-  - identity
-  - {name: clahe, clip_limit: 2.0, tile: 8}
-  - {name: dcp, omega: 0.95, t0: 0.1, patch: 15}
-  - {name: dehazeformer, repo_dir: /content/DehazeFormer, weights: /content/drive/MyDrive/defog_smoke/weights/dehazeformer-b.pth, variant: dehazeformer-b, device: cuda}
-timing: {warmup: 3, n: 7}               # Colab timings are for debugging only; never report them
+  identity:
+  clahe: {clip_limit: 2.0, tile: 8}
+  dcp: {omega: 0.95, t0: 0.1, patch: 15}
+  # Add a DehazeFormer entry with local repo_dir and weights when available.

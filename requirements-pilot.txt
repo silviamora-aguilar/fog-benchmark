@@ -1,0 +1,5 @@
+-r requirements.txt
+ultralytics==8.4.189
+transformers==5.22.1
+cityscapesScripts==2.2.4
+git+https://github.com/cocodataset/panopticapi.git@7bb4655548f98f3fedc07bf37e9040a992b054b0
