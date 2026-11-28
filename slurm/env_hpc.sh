@@ -19,3 +19,11 @@ cd "$REPO"
 mkdir -p "$RESULTS" "$P/logs"
 echo "node=$(hostname) job=$SLURM_JOB_ID task=${SLURM_ARRAY_TASK_ID:-none} cfg=$HPC_CFG results=$RESULTS"
 nvidia-smi -L 2>/dev/null || true
+# module load can leave Anaconda's own python ahead of the env; put the env first and verify
+export PATH=$P/conda-envs/fog/bin:$PATH
+export CONDA_PREFIX=$P/conda-envs/fog
+hash -r
+case "$(command -v python)" in
+  "$P/conda-envs/fog/bin/python") ;;
+  *) echo "ERROR: wrong python: $(command -v python)" >&2; exit 1 ;;
+esac
