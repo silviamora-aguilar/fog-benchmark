@@ -13,6 +13,10 @@ usage: python scripts/cost_profile.py --repo-dir DehazeFormer --weights dehazefo
          [--variant dehazeformer-b] [--sizes 2048x1024 1024x512] [--precisions fp32 fp16] [--device cuda]
          [--image IMG.png] [--repeats 50] [--warmup 10]
          [--detector yolo11l.pt --det-imgsz 640] [--segmenter]
+         [--classical clahe dcp --config configs/hpc_dehazeformer.yaml --threads 8]
+
+--classical times CLAHE / DCP (CPU) with the settings in --config, at the same sizes, in the SAME job as the
+DehazeFormer runs, so all three methods are measured on identical hardware. Use --threads == --cpus-per-task.
 """
 import argparse
 import json
@@ -24,9 +28,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 import torch
+import yaml
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from src.learned import DehazeFormer  # noqa: E402
+from src.methods import build_method  # noqa: E402
 from src.timing import _stats, hw_info  # noqa: E402
 
 BUDGETS_MS = {"share_of_33ms": 1000 / 30, "share_of_100ms": 100.0}
@@ -126,6 +132,25 @@ def profile_defogger(args, device):
     return rows
 
 
+def profile_classical(args):
+    """CLAHE / DCP end to end on CPU (BGR uint8 array in, array out), same sizes and protocol."""
+    config = yaml.safe_load(Path(args.config).read_text())
+    rows = []
+    for name in args.classical:
+        method = build_method(name, **(config["methods"].get(name) or {}))
+        for size in args.sizes:
+            width, height = parse_size(size)
+            image = base_image(args.image, width, height)
+            row = dict(model=name, device="cpu", size=size, params=method.params(),
+                       threads=cv2.getNumThreads(),
+                       end_to_end=timed(lambda: method(image), "cpu", min(args.warmup, 3), args.classical_repeats))
+            median = row["end_to_end"]["median_ms"]
+            row.update({key: median / budget for key, budget in BUDGETS_MS.items()})
+            rows.append(row)
+            print(f"{name} {size}: {median:.1f} ms on CPU ({row['threads']} cv2 threads)", flush=True)
+    return rows
+
+
 def profile_detector(args, device):
     from ultralytics import YOLO
 
@@ -201,19 +226,32 @@ def main():
     ap.add_argument("--detector", help="YOLO weights to profile at the same sizes")
     ap.add_argument("--det-imgsz", type=int, default=640)
     ap.add_argument("--segmenter", action="store_true", help="also profile Mask2Former Swin-L")
+    ap.add_argument("--classical", nargs="+", choices=["clahe", "dcp"], default=[],
+                    help="also time these classical methods on CPU, with the settings in --config")
+    ap.add_argument("--config", type=Path, help="YAML with a `methods:` section (required with --classical)")
+    ap.add_argument("--classical-repeats", type=int, default=30)
+    ap.add_argument("--threads", type=int, help="CPU threads for torch and OpenCV (match --cpus-per-task)")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
 
+    if args.classical and not args.config:
+        ap.error("--classical needs --config")
+    if args.threads:
+        torch.set_num_threads(args.threads)
+        cv2.setNumThreads(args.threads)
     device = args.device
     torch.backends.cudnn.benchmark = False
     result = dict(hw=hw_info(), device=device, args={k: str(v) for k, v in vars(args).items()})
     if str(device).startswith("cuda"):
         result["gpu"] = torch.cuda.get_device_name(0)
     result["defogger"] = profile_defogger(args, device)
+    if args.classical:
+        result["classical"] = profile_classical(args)
+    result["threads"] = dict(torch=torch.get_num_threads(), opencv=cv2.getNumThreads())
     if args.detector:
         result["detector"] = profile_detector(args, device)
         reference = {r["size"]: r["end_to_end"]["median_ms"] for r in result["detector"]}
-        for row in result["defogger"]:
+        for row in result["defogger"] + result.get("classical", []):
             row["ratio_to_detector"] = row["end_to_end"]["median_ms"] / reference[row["size"]]
     if args.segmenter:
         result["segmenter"] = profile_segmenter(args, device)

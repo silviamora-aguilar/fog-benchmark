@@ -20,7 +20,9 @@ python scripts/cost_profile.py --repo-dir $P/code/DehazeFormer \
   --weights "$P/checkpoints/dehazeformer-b.pth" --variant dehazeformer-b --image "$IMG" \
   --sizes 2048x1024 1024x512 --precisions fp32 fp16 --repeats 50 --warmup 10 \
   --detector "$P/checkpoints/yolo11l.pt" --det-imgsz 640 --segmenter --out "$RESULTS/cost/gpu.json"
-# CPU twin, so DehazeFormer can sit beside CLAHE/DCP (CPU) on identical hardware; few repeats, it is slow
+# CPU run: DehazeFormer (CPU twin), CLAHE and DCP timed together in this one job on identical hardware, same 8 threads.
+# Silvia's tuned settings are read from $HPC_CFG, so update that config before this job runs. DehazeFormer: few repeats, it is slow.
 OMP_NUM_THREADS=8 python scripts/cost_profile.py --repo-dir $P/code/DehazeFormer \
   --weights "$P/checkpoints/dehazeformer-b.pth" --variant dehazeformer-b --image "$IMG" \
-  --sizes 2048x1024 1024x512 --precisions fp32 --device cpu --repeats 5 --warmup 1 --out "$RESULTS/cost/cpu.json"
+  --sizes 2048x1024 1024x512 --precisions fp32 --device cpu --repeats 5 --warmup 1 \
+  --classical clahe dcp --config "$HPC_CFG" --classical-repeats 30 --threads 8 --out "$RESULTS/cost/cpu.json"

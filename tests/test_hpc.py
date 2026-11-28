@@ -387,13 +387,22 @@ def test_cost_profile_script():
     with tempfile.TemporaryDirectory() as tmp:
         _, ckpt = random_checkpoint(repo, tmp)
         out = Path(tmp) / "cost.json"
+        cfg_path, _ = write_config(tmp)
         cmd = [sys.executable, str(ROOT / "scripts" / "cost_profile.py"), "--repo-dir", str(repo),
                "--weights", str(ckpt), "--variant", "dehazeformer-t", "--sizes", "128x64", "64x32",
                "--precisions", "fp32", "fp16", "--device", "cpu", "--repeats", "2", "--warmup", "1",
-               "--out", str(out)]
+               "--classical", "clahe", "dcp", "--config", str(cfg_path), "--classical-repeats", "3",
+               "--threads", "2", "--out", str(out)]
         done = subprocess.run(cmd, capture_output=True, text=True)
         assert done.returncode == 0, done.stderr[-2000:]
-        rows = json.loads(out.read_text())["defogger"]
+        report = json.loads(out.read_text())
+        assert report["threads"] == {"torch": 2, "opencv": 2}
+        classical = report["classical"]
+        assert [(r["model"], r["size"]) for r in classical] == [
+            ("clahe", "128x64"), ("clahe", "64x32"), ("dcp", "128x64"), ("dcp", "64x32")]
+        assert all(r["end_to_end"]["median_ms"] > 0 and r["device"] == "cpu" for r in classical)
+        assert classical[0]["params"] == {"clip_limit": 2.0, "tile": 8}     # settings come from the config
+        rows = report["defogger"]
         assert [r["size"] for r in rows] == ["128x64", "64x32"]            # fp16 is skipped on CPU
         big, small = rows
         assert big["params_M"] > 0 and small["gflops"] > 0 and big["peak_mem_MiB"] is None

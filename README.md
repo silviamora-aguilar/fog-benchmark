@@ -158,6 +158,8 @@ sbatch slurm/cost.sbatch                                           # exclusive n
 * `analyze_hpc.py` writes `summary.csv/.md` (mAP, PQ, change vs raw fog with paired bootstrap 95% CIs over scenes),
   `per_class_ap.csv`, `per_scene.csv` and `failure_cases.csv` (5 best and worst scenes per method and fog level by per-scene F1
   change). It stops if a method lacks scenes the others have; `--allow-partial` scores the shared scenes only.
+* `cost.sbatch` times DehazeFormer (GPU and CPU), CLAHE and DCP (CPU, settings from the config) in one exclusive job with the
+  same thread count, so all three methods are compared on identical hardware. Run it after the tuned classical settings are in the config.
 * Latency columns in `summary.csv` come from shared-node quality runs and are for sanity only. Report numbers from `cost.sbatch`
   (exclusive node, batch 1, preloaded image, warm-up, CUDA sync, fp32 and fp16, 2048x1024 and 1024x512). They describe that GPU,
   not an embedded AV computer; the report should say so and give GFLOPs, parameters and peak memory next to them.
