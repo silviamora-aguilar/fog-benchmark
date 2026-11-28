@@ -12,7 +12,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=48G
 #SBATCH --time=24:00:00
-#SBATCH --output=/WAVE/projects/ECEN331-Fa26/logs/%x-%A_%a.out
+#SBATCH --output=/WAVE/projects/ECEN331-Fa26/defog-project/logs/%x-%A_%a.out
 source "$SLURM_SUBMIT_DIR/slurm/env_hpc.sh"      # submit from the repo root: sbatch slurm/NAME.sbatch
 : "${METHOD:?set METHOD, e.g. METHOD=dehazeformer}"
 NSHARDS=${NSHARDS:-4}

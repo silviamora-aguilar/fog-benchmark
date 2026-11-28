@@ -8,7 +8,7 @@ scenes_file: ../splits/val_scenes.txt
 baseline_reference: pilot_raw_reference.csv        # only used by --check-baseline on the 10-scene pilot
 betas: ["0.005", "0.01", "0.02"]
 detector:
-  weights: /WAVE/projects/ECEN331-Fa26/checkpoints/yolo11l.pt
+  weights: /WAVE/projects/ECEN331-Fa26/defog-project/checkpoints/yolo11l.pt
   imgsz: 640            # same settings as the Colab pilot, so the raw numbers stay comparable
   conf: 0.001
   iou: 0.7
@@ -18,8 +18,8 @@ methods:
   clahe: {clip_limit: 2.0, tile: 8}
   dcp: {omega: 0.95, t0: 0.1, patch: 15}
   dehazeformer:
-    repo_dir: /WAVE/projects/ECEN331-Fa26/code/DehazeFormer
-    weights: /WAVE/projects/ECEN331-Fa26/checkpoints/dehazeformer-b.pth
+    repo_dir: /WAVE/projects/ECEN331-Fa26/defog-project/code/DehazeFormer
+    weights: /WAVE/projects/ECEN331-Fa26/defog-project/checkpoints/dehazeformer-b.pth
     variant: dehazeformer-b
     device: cuda
     half: false
@@ -27,7 +27,7 @@ methods:
   #   METHOD=dehazeformer_outdoor sbatch ...    `name:` tells src.pilot which method class to build.
   # dehazeformer_outdoor:
   #   name: dehazeformer
-  #   repo_dir: /WAVE/projects/ECEN331-Fa26/code/DehazeFormer
-  #   weights: /WAVE/projects/ECEN331-Fa26/checkpoints/dehazeformer-b-outdoor.pth
+  #   repo_dir: /WAVE/projects/ECEN331-Fa26/defog-project/code/DehazeFormer
+  #   weights: /WAVE/projects/ECEN331-Fa26/defog-project/checkpoints/dehazeformer-b-outdoor.pth
   #   variant: dehazeformer-b
   #   device: cuda

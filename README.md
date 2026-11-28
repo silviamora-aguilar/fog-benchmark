@@ -136,12 +136,12 @@ Paths in `slurm/env.sh` and `configs/full_hpc.yaml` assume the layout above; edi
 ## HPC quality run (WAVE): mAP + PQ, 500 val scenes x 3 fog levels
 This is the path the report's accuracy numbers come from. It scales the Colab pilot's scorer (`src/pilot.py`: YOLO11l
 mAP + Mask2Former PQ, same settings) with shards, restart-safe per-image records (`src/hpc.py`) and a bootstrap analysis.
-`slurm/env_hpc.sh` and `configs/hpc_dehazeformer.yaml` assume: conda env `/WAVE/projects/ECEN331-Fa26/conda-envs/fog` (project space, not home), DehazeFormer
-clone `/WAVE/projects/ECEN331-Fa26/code/DehazeFormer`, and data, `checkpoints/` (`yolo11l.pt`, `dehazeformer-b.pth`), `cache/hf`,
-`results/` and `logs/` under `/WAVE/projects/ECEN331-Fa26`. Edit those two files if your layout differs. (`slurm/env.sh` and
+`slurm/env_hpc.sh` and `configs/hpc_dehazeformer.yaml` assume: conda env `/WAVE/projects/ECEN331-Fa26/defog-project/conda-envs/fog` (project space, not home), DehazeFormer
+clone `/WAVE/projects/ECEN331-Fa26/defog-project/code/DehazeFormer`, and data, `checkpoints/` (`yolo11l.pt`, `dehazeformer-b.pth`), `cache/hf`,
+`results/` and `logs/` under `/WAVE/projects/ECEN331-Fa26/defog-project`. Edit those two files if your layout differs. (`slurm/env.sh` and
 `configs/full_hpc.yaml` belong to the older detector-only `python -m src` path.)
 ```bash
-export P=/WAVE/projects/ECEN331-Fa26; mkdir -p $P/logs          # Slurm will not create the log directory
+export P=/WAVE/projects/ECEN331-Fa26/defog-project; mkdir -p $P/logs          # Slurm will not create the log directory
 # once: scene lists (ids only, safe to commit) and a 20-image reproduction of the Colab numbers
 python scripts/make_split.py --root $P/data/cityscapes --n 500 --betas 0.005 0.01 0.02 --out splits/val_scenes.txt
 python scripts/make_split.py --root $P/data/cityscapes --n 20 --seed 1 --betas 0.005 0.01 0.02 --out splits/sample_scenes.txt  # optional: images for figures

@@ -11,7 +11,7 @@
 #SBATCH --mem=64G
 #SBATCH --exclusive
 #SBATCH --time=02:00:00
-#SBATCH --output=/WAVE/projects/ECEN331-Fa26/logs/%x-%j.out
+#SBATCH --output=/WAVE/projects/ECEN331-Fa26/defog-project/logs/%x-%j.out
 source "$SLURM_SUBMIT_DIR/slurm/env_hpc.sh"      # submit from the repo root: sbatch slurm/NAME.sbatch
 # one real val image, resized to each size; a fixed scene keeps detector NMS time comparable between runs
 IMG=$(find "$FOG_DATASET_ROOT/leftImg8bit_foggy/val" -name '*_leftImg8bit_foggy_beta_0.01.png' | sort | head -1)
