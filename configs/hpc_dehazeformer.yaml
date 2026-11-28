@@ -1,0 +1,33 @@
+# Full quality run on WAVE: 500 Cityscapes val scenes x 3 fog densities. Used by src.pilot (mAP + PQ).
+# Paths are the layout from the README's HPC section:
+#   $P/data/cityscapes/{leftImg8bit_foggy,gtFine}   $P/checkpoints/{yolo11l.pt,dehazeformer-b.pth}
+# Generate the scene list once on WAVE (val scenes that exist at all three betas):
+#   python scripts/make_split.py --root $P/data/cityscapes --n 500 --betas 0.005 0.01 0.02 --out splits/val_scenes.txt
+split: val
+scenes_file: ../splits/val_scenes.txt
+baseline_reference: pilot_raw_reference.csv        # only used by --check-baseline on the 10-scene pilot
+betas: ["0.005", "0.01", "0.02"]
+detector:
+  weights: /WAVE/projects/ECEN331-Fa26/checkpoints/yolo11l.pt
+  imgsz: 640            # same settings as the Colab pilot, so the raw numbers stay comparable
+  conf: 0.001
+  iou: 0.7
+methods:
+  identity:
+  # Silvia: replace these two with the settings tuned on the dev split before the full run.
+  clahe: {clip_limit: 2.0, tile: 8}
+  dcp: {omega: 0.95, t0: 0.1, patch: 15}
+  dehazeformer:
+    repo_dir: /WAVE/projects/ECEN331-Fa26/code/DehazeFormer
+    weights: /WAVE/projects/ECEN331-Fa26/checkpoints/dehazeformer-b.pth
+    variant: dehazeformer-b
+    device: cuda
+    half: false
+  # Optional extra: a second checkpoint under its own label (needs its .pth in checkpoints/). Run it with
+  #   METHOD=dehazeformer_outdoor sbatch ...    `name:` tells src.pilot which method class to build.
+  # dehazeformer_outdoor:
+  #   name: dehazeformer
+  #   repo_dir: /WAVE/projects/ECEN331-Fa26/code/DehazeFormer
+  #   weights: /WAVE/projects/ECEN331-Fa26/checkpoints/dehazeformer-b-outdoor.pth
+  #   variant: dehazeformer-b
+  #   device: cuda
