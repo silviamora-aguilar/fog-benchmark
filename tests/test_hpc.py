@@ -51,7 +51,7 @@ def make_dataset(root, n_scenes=6, size=(128, 256)):
         city = scene.split("_")[0]
         gt = Path(root) / "gtFine" / "val" / city
         gt.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(inst, mode="I").save(gt / f"{scene}_gtFine_instanceIds.png")
+        Image.fromarray(inst.astype(np.uint16)).save(gt / f"{scene}_gtFine_instanceIds.png")
         Image.fromarray(label).save(gt / f"{scene}_gtFine_labelIds.png")
         fog_dir = Path(root) / "leftImg8bit_foggy" / "val" / city
         fog_dir.mkdir(parents=True, exist_ok=True)
