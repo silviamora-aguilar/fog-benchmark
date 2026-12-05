@@ -1,0 +1,13 @@
+# 12 scenes, split=val, seed=1
+frankfurt_000000_013382
+frankfurt_000001_005184
+frankfurt_000001_007973
+frankfurt_000001_031416
+frankfurt_000001_066574
+frankfurt_000001_069633
+frankfurt_000001_076502
+lindau_000024_000019
+munster_000063_000019
+munster_000065_000019
+munster_000084_000019
+munster_000107_000019

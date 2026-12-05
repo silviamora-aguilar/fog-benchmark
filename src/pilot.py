@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image
 import yaml
 
-from . import data
+from . import data, hpc
 from .methods import build_method
 
 CHECKPOINT = "facebook/mask2former-swin-large-cityscapes-panoptic"
@@ -93,9 +93,19 @@ def evaluate_detection(images, truth_boxes, predictions, categories):
     return float(metric.stats[0])
 
 
-def run_pilot(config, root, manifest, method="identity"):
+def run_pilot(config, root, manifest, method="identity", shard=None, results_dir=None,
+              sample=None, sample_dir=None):
+    """shard=(i, n) scores every n-th scene starting at i. results_dir turns on per-image records
+    (src/hpc.py): finished scenes are skipped on restart and the returned rows are computed from ALL
+    records in the file. sample/sample_dir save the defogged images of a few scenes for figures."""
     densities = config["betas"]
     selected = image_paths(root, config["split"], densities, manifest)
+    if shard is not None:
+        selected = hpc.take_shard(selected, *shard)
+    store = hpc.Store(results_dir, method, shard) if results_dir is not None else None
+    finished = store.done_scenes(densities) if store is not None else set()
+    if store is not None:
+        print(f"Results file {store.path}: {len(finished)} of {len(selected)} scenes already done", flush=True)
     print("Selected paired scenes:", ", ".join(item[0] for item in selected), flush=True)
     import torch
     import transformers
@@ -112,6 +122,8 @@ def run_pilot(config, root, manifest, method="identity"):
     city_id = {label.name: label.id for label in city_labels}
     detection_map = {key: city_id[name] for key, name in DETECTOR_CLASSES.items()}
     detect_ids = set(detection_map.values())
+    if detect_ids != set(hpc.DETECT_IDS):
+        raise RuntimeError("DETECTOR_CLASSES and hpc.DETECT_IDS disagree.")
     detection_categories = [categories[key] for key in sorted(detect_ids)]
 
     device = "cuda:0" if torch.cuda.is_available() else "cpu"
@@ -123,8 +135,9 @@ def run_pilot(config, root, manifest, method="identity"):
             raise RuntimeError(f"Install {package}=={required}; found {actual}.")
     detector_cfg = config["detector"]
     detector = YOLO(detector_cfg["weights"])
-    method_args = config["methods"][method] or {}
-    enhancer = None if method == "identity" else build_method(method, **method_args)
+    method_args = dict(config["methods"][method] or {})
+    kind = method_args.pop("name", method)      # lets one method name map to another entry, e.g. a second checkpoint
+    enhancer = None if kind == "identity" else build_method(kind, **method_args)
     processor = Mask2FormerImageProcessor.from_pretrained(CHECKPOINT, revision=REVISION)
     segmenter = Mask2FormerForUniversalSegmentation.from_pretrained(
         CHECKPOINT, revision=REVISION, use_safetensors=True,
@@ -180,7 +193,11 @@ def run_pilot(config, root, manifest, method="identity"):
         truth_dir, pred_dir = scratch / "labels", scratch / "pred"
         truth_dir.mkdir()
         pred_dir.mkdir()
+        first_scene = True
         for frame_id, (scene, label_paths, paths) in enumerate(selected, 1):
+            if scene in finished:
+                print(f"Skipping scene {frame_id}/{len(selected)} (already done): {scene}", flush=True)
+                continue
             gt, gt_segments, gt_boxes = city_ground_truth(*label_paths, categories, detect_ids)
             height, width = gt.shape
             name = f"{scene}.png"
@@ -191,7 +208,7 @@ def run_pilot(config, root, manifest, method="identity"):
             boxes.extend(dict(box, id=box_id, image_id=frame_id)
                          for box_id, box in enumerate(gt_boxes, next_box_id))
 
-            if frame_id == 1:
+            if first_scene:
                 oracle = pq_for_pair(truth_dir, truth_dir, gt_record, gt_record)
                 assert abs(oracle.pq_average(categories, None)[0]["pq"] - 1) < 1e-12
                 exact_boxes = [dict(image_id=box["image_id"], category_id=box["category_id"],
@@ -209,13 +226,13 @@ def run_pilot(config, root, manifest, method="identity"):
                 defog_ms = 0.0
                 if enhancer is not None:
                     bgr = np.ascontiguousarray(np.asarray(image)[:, :, ::-1])
-                    if frame_id == 1 and density == densities[0]:
+                    if first_scene and density == densities[0]:
                         enhancer(bgr)
                     enhanced, defog_ms = elapsed(enhancer, bgr)
                     if enhanced.shape != bgr.shape or enhanced.dtype != np.uint8:
                         raise ValueError(f"{method} must return a same-sized uint8 BGR image.")
                     image = Image.fromarray(np.ascontiguousarray(enhanced[:, :, ::-1]))
-                if frame_id == 1 and density == densities[0]:
+                if first_scene and density == densities[0]:
                     detect(image, frame_id)
                     segment(image)
                 predicted_boxes, detection_ms = elapsed(detect, image, frame_id)
@@ -228,14 +245,26 @@ def run_pilot(config, root, manifest, method="identity"):
                 group["yolo"].append(detection_ms)
                 group["mask"].append(segment_ms)
                 group["defog"].append(defog_ms)
-                group["pq"] += pq_for_pair(truth_dir, pred_dir, gt_record, pred_record)
-                if frame_id == 1:
+                pair_stat = pq_for_pair(truth_dir, pred_dir, gt_record, pred_record)
+                group["pq"] += pair_stat
+                if store is not None:
+                    store.append(hpc.make_record(
+                        scene, density, method, (width, height), gt_boxes, predicted_boxes, pair_stat,
+                        dict(defog=defog_ms, yolo=detection_ms, mask=segment_ms), accelerator))
+                if sample_dir is not None and sample and scene in sample:
+                    target = Path(sample_dir) / method / f"{scene}_beta_{density}.png"
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    image.save(target)
+                if first_scene:
                     score = evaluate_detection(images, boxes, group["pred"], detection_categories)
                     pq = group["pq"].pq_average(categories, None)[0]["pq"]
                     print(f"One-scene check β={density} | mAP {100*score:.2f}% | PQ {100*pq:.2f}",
                           flush=True)
-            print(f"Scored scene {frame_id}/{len(selected)} at both densities: {scene}", flush=True)
+            first_scene = False
+            print(f"Scored scene {frame_id}/{len(selected)} at all densities: {scene}", flush=True)
 
+    if store is not None:
+        return hpc.aggregate(store.records, densities)
     rows = []
     for density, group in data.items():
         score = evaluate_detection(images, boxes, group["pred"], detection_categories)
@@ -270,6 +299,12 @@ def main():
     parser.add_argument("--method", default="identity")
     parser.add_argument("--check-baseline", action="store_true")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--scenes-file", type=Path, help="override the config's scene list")
+    parser.add_argument("--shard", help="i/N: score every N-th scene starting at i (0-based)")
+    parser.add_argument("--results-dir", type=Path,
+                        help="write per-image records here; a restarted run skips finished scenes")
+    parser.add_argument("--sample-scenes", type=Path, help="scene list whose defogged images are saved")
+    parser.add_argument("--sample-dir", type=Path, help="where to save those images")
     args = parser.parse_args()
     config = yaml.safe_load(args.config.read_text())
     if args.data_root is None:
@@ -278,8 +313,20 @@ def main():
         parser.error(f"Unknown method: {args.method}")
     if args.check_baseline and args.method != "identity":
         parser.error("--check-baseline requires the identity method.")
-    manifest = args.config.parent / config["scenes_file"]
-    rows = run_pilot(config, args.data_root, manifest, args.method)
+    shard = None
+    if args.shard:
+        if args.check_baseline:
+            parser.error("--check-baseline needs the whole pilot, not a shard.")
+        try:
+            shard = hpc.parse_shard(args.shard)
+        except ValueError as error:
+            parser.error(str(error))
+    if bool(args.sample_scenes) != bool(args.sample_dir):
+        parser.error("--sample-scenes and --sample-dir go together.")
+    sample = set(data.read_scenes(args.sample_scenes)) if args.sample_scenes else None
+    manifest = args.scenes_file or args.config.parent / config["scenes_file"]
+    rows = run_pilot(config, args.data_root, manifest, args.method, shard=shard,
+                     results_dir=args.results_dir, sample=sample, sample_dir=args.sample_dir)
     print("fog beta | scenes | mAP (%) | PQ | YOLO ms | Mask2Former ms | defog ms")
     for row in rows:
         print(" | ".join(str(round(value, 2)) if isinstance(value, float) else str(value)

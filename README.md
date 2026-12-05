@@ -113,6 +113,10 @@ Sources: `reports/classical-pilot.csv` and `reports/dehazeformer-pilot.csv`. Bot
 ## Tests
 `python tests/test_all.py` (synthetic data, fake detector, no downloads): GT extraction, method shapes, DCP sanity, full
 gt->enhance->detect->eval flow, custom bootstrap AP == pycocotools, split-file selection.
+`python tests/test_hpc.py` (fake YOLO and Mask2Former, real cv2, pycocotools, panopticapi, torch): sharding, torn-line repair,
+crash and resume reproduce an uninterrupted run, record-based mAP and PQ equal the pilot scorer, the analysis script, the
+DehazeFormer wrapper against the repo's own pre/post-processing, and the cost profiler. The wrapper and profiler tests need
+`timm` and a DehazeFormer clone (`DEHAZEFORMER_REPO=...`) and are skipped otherwise.
 
 ## HPC (WAVE) - project dir /WAVE/projects/ECEN331-Fa26
 ```bash
@@ -129,14 +133,48 @@ sbatch slurm/timing.sbatch          # exclusive node: every latency number comes
 Outputs in `<out_root>/results/`: `metrics.csv`, `bootstrap.csv`, `per_image_summary.csv`, `per_image/`, `timing/*.json`, `dets/`.
 Paths in `slurm/env.sh` and `configs/full_hpc.yaml` assume the layout above; edit if yours differs. Run commands from the repo root.
 
+## HPC quality run (WAVE): mAP + PQ, 500 val scenes x 3 fog levels
+This is the path the report's accuracy numbers come from. It scales the Colab pilot's scorer (`src/pilot.py`: YOLO11l
+mAP + Mask2Former PQ, same settings) with shards, restart-safe per-image records (`src/hpc.py`) and a bootstrap analysis.
+`slurm/env_hpc.sh` and `configs/hpc_dehazeformer.yaml` assume: conda env `/WAVE/projects/ECEN331-Fa26/defog-project/conda-envs/fog` (project space, not home), DehazeFormer
+clone `/WAVE/projects/ECEN331-Fa26/defog-project/code/DehazeFormer`, and data, `checkpoints/` (`yolo11l.pt`, `dehazeformer-b.pth`), `cache/hf`,
+`results/` and `logs/` under `/WAVE/projects/ECEN331-Fa26/defog-project`. Edit those two files if your layout differs. (`slurm/env.sh` and
+`configs/full_hpc.yaml` belong to the older detector-only `python -m src` path.)
+```bash
+export P=/WAVE/projects/ECEN331-Fa26/defog-project; mkdir -p $P/logs          # Slurm will not create the log directory
+# once: scene lists (ids only, safe to commit) and a 20-image reproduction of the Colab numbers
+python scripts/make_split.py --root $P/data/cityscapes --n 500 --betas 0.005 0.01 0.02 --out splits/val_scenes.txt
+python scripts/make_split.py --root $P/data/cityscapes --n 20 --seed 1 --betas 0.005 0.01 0.02 --out splits/sample_scenes.txt  # optional: images for figures
+FOG_DATASET_ROOT=$P/data/cityscapes python -m src.pilot --config configs/pilot.yaml --method identity --check-baseline  # on a GPU node
+sbatch slurm/smoke.sbatch                                          # 10 scenes x 3 betas, raw + DehazeFormer + analysis; read s/scene
+METHOD=identity     NSHARDS=4 sbatch --array=0-3 slurm/quality.sbatch
+METHOD=dehazeformer NSHARDS=4 sbatch --array=0-3 slurm/quality.sbatch   # Silvia: METHOD=clahe / dcp
+sbatch slurm/analyze.sbatch                                        # after every method has finished
+sbatch slurm/cost.sbatch                                           # exclusive node: params, GFLOPs, memory, latency
+```
+* Restart: resubmit the same command. Finished scenes are skipped; a torn last line is repaired. Results are one JSONL per
+  method and shard in `$RESULTS` (default `$P/results/run1`); record layout is in the `src/hpc.py` docstring.
+* Shards must not be mixed with other shard counts for the same method (a re-run scene counts once, but keep one count per method).
+* `analyze_hpc.py` writes `summary.csv/.md` (mAP, PQ, change vs raw fog with paired bootstrap 95% CIs over scenes),
+  `per_class_ap.csv`, `per_scene.csv` and `failure_cases.csv` (5 best and worst scenes per method and fog level by per-scene F1
+  change). It stops if a method lacks scenes the others have; `--allow-partial` scores the shared scenes only.
+* `cost.sbatch` times DehazeFormer (GPU and CPU), CLAHE and DCP (CPU, settings from the config) in one exclusive job with the
+  same thread count, so all three methods are compared on identical hardware. Run it after the tuned classical settings are in the config.
+* Latency columns in `summary.csv` come from shared-node quality runs and are for sanity only. Report numbers from `cost.sbatch`
+  (exclusive node, batch 1, preloaded image, warm-up, CUDA sync, fp32 and fp16, 2048x1024 and 1024x512). They describe that GPU,
+  not an embedded AV computer; the report should say so and give GFLOPs, parameters and peak memory next to them.
+* `--shard i/N` is 0-based; `--results-dir`, `--sample-scenes/--sample-dir` and `--scenes-file` are optional, and without them
+  `src.pilot` behaves exactly as in the Colab pilot. A method entry may carry `name:` to reuse a class under a new label (second checkpoint).
+
 ## Latency protocol
 One exclusive job on one node; images preloaded (no disk I/O); batch 1; native resolution; 10 warm-up + 100 timed images;
 median/p95; CUDA synchronised; CPU<->GPU transfer included; `timing.threads` == `--cpus-per-task`; CPU model, GPU and Slurm node saved
 in every JSON. DehazeFormer is timed on GPU and CPU (`dehazeformer_cpu`) so it can be compared with classical CPU methods on equal hardware.
 
 ## Extended WAVE experiment assumptions
-* DehazeFormer wrapper follows the DehazeFormer README conventions as recalled (constructor `dehazeformer_b`, checkpoint `state_dict`,
-  input in [-1,1], internal padding); `test.py` could not be read. Compare one output against the repo's own `test.py`. Tested only with a stub network.
+* DehazeFormer wrapper: its pre/post-processing (RGB in [-1,1], clamp, x0.5+0.5, `module.` prefix, internal padding) was checked
+  against the repo's `test.py` and `utils` code with a randomly initialised network (`tests/test_hpc.py`). The released weights have not been
+  run through `test.py` itself; compare one real output on WAVE if you want that final check.
 * Foggy Cityscapes / gtFine filenames follow the standard release naming (tested on synthetic files with that naming).
 * `imgsz: 1280` is our choice, not the paper's; identical for all conditions. Check the authors' repo.
 * The paper's class mapping (rider, crowd handling) is undocumented; our choices are listed above.
